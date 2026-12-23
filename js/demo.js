@@ -45,16 +45,21 @@ export const DEMO_ROUND = Object.freeze({
         model: "Hand-drawn example A",
         strokes: LEFT_STROKES,
         plannedGuesses: [
+            { stroke: 2, guess: "mouse", sure: 30, correct: false },
+            { stroke: 4, guess: "fox", sure: 35, correct: false },
             { stroke: 6, guess: "rabbit", sure: 30, correct: false },
-            { stroke: 12, guess: "cat", sure: 85, correct: true },
+            { stroke: 9, guess: "cat", sure: 85, correct: true },
         ],
     },
     right: {
         model: "Hand-drawn example B",
         strokes: RIGHT_STROKES,
         plannedGuesses: [
+            { stroke: 2, guess: "rabbit", sure: 25, correct: false },
+            { stroke: 4, guess: "dog", sure: 35, correct: false },
             { stroke: 6, guess: "fox", sure: 25, correct: false },
-            { stroke: 12, guess: "cat", sure: 70, correct: true },
+            { stroke: 9, guess: "owl", sure: 40, correct: false },
+            { stroke: 13, guess: "cat", sure: 70, correct: true },
         ],
     },
 });

@@ -6,7 +6,7 @@ export const MAX_POINTS = 24;
 export const MIN_WIDTH = 1;
 export const MAX_WIDTH = 12;
 export const MAX_WHY_WORDS = 6;
-export const CHECKPOINTS = Object.freeze([6, 12, 18, 24, 30]);
+export const CHECKPOINTS = Object.freeze([2, 4, 6, 9, 13, 18, 24, 30]);
 export const COST_NOTE = "Runs on your own balance; quest credit works.";
 
 /** A model reply that does not fit the expected form. */
@@ -113,9 +113,29 @@ function sameWord(a, b) {
     return a === b || singular(a) === b || a === singular(b) || singular(a) === singular(b);
 }
 
+/** Words with articles, in/inside, and on/on top of folded together. */
+function matchWords(text) {
+    const raw = wordsOf(text);
+    const words = [];
+    for (let i = 0; i < raw.length; i++) {
+        const word = raw[i];
+        if (word === "inside") {
+            words.push("in");
+            continue;
+        }
+        if (word === "on" && raw[i + 1] === "top" && raw[i + 2] === "of") {
+            words.push("on");
+            i += 2;
+            continue;
+        }
+        words.push(word);
+    }
+    return words;
+}
+
 function matches(text, target) {
-    const guessWords = wordsOf(text);
-    const targetWords = wordsOf(target);
+    const guessWords = matchWords(text);
+    const targetWords = matchWords(target);
     if (guessWords.length === 0 || guessWords.length !== targetWords.length) return false;
     return guessWords.every((word, index) => sameWord(word, targetWords[index]));
 }

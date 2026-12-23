@@ -275,7 +275,7 @@ function renderStart({ focus = false, message = "" } = {}) {
             h("ol", { class: "rules" },
                 h("li", {}, h("b", { "aria-hidden": "true" }, "01"), h("span", {}, "Pick a subject, or let the app pick one. Hide it if you want to guess too.")),
                 h("li", {}, h("b", { "aria-hidden": "true" }, "02"), h("span", {}, "Both painters send 15 to 40 strokes. Both canvases replay in the same beat.")),
-                h("li", {}, h("b", { "aria-hidden": "true" }, "03"), h("span", {}, "At strokes 6, 12, 18, 24, 30 and the last stroke, the guesser looks at each canvas. First right guess wins.")),
+                h("li", {}, h("b", { "aria-hidden": "true" }, "03"), h("span", {}, "The guesser looks early and often: after strokes 2, 4, 6, 9, 13, 18, 24, 30 and the last stroke. First right guess wins.")),
             ),
         ),
         h("div", { class: "setup" },
@@ -384,7 +384,7 @@ async function requestGuess(dataUrl, signal) {
         ];
         let reply;
         try {
-            reply = await chatJson(GUESSER_MODEL, messages, { signal });
+            reply = await chatJson(GUESSER_MODEL, messages, { signal, reasoning_effort: "low" });
         } catch (error) {
             if (!isBadReply(error)) throw error;
             problem = error.message;
@@ -1181,7 +1181,7 @@ function outcomeDetail(round, outcome) {
     const left = round.left.correct;
     const right = round.right.correct;
     if (outcome.winner === "nobody") return "Neither model guessed the subject by the last stroke.";
-    if (outcome.winner === "draw") return `Both models were guessed at stroke ${left.stroke}, each ${left.sure}% sure.`;
+    if (outcome.winner === "draw") return `Photo finish: both models were guessed at stroke ${left.stroke}, each ${left.sure}% sure.`;
     const winKey = outcome.winner;
     const loseKey = winKey === "left" ? "right" : "left";
     const winner = round[winKey];
@@ -1192,7 +1192,7 @@ function outcomeDetail(round, outcome) {
     if (outcome.reason === "earlier") {
         return `${sideName(round, winKey)} was guessed at stroke ${winner.correct.stroke} (${winner.correct.sure}% sure). ${sideName(round, loseKey)} followed at stroke ${loser.correct.stroke} (${loser.correct.sure}% sure).`;
     }
-    return `Both were guessed at stroke ${winner.correct.stroke}. ${sideName(round, winKey)} was ${winner.correct.sure}% sure. ${sideName(round, loseKey)} was ${loser.correct.sure}% sure.`;
+    return `Photo finish: both were guessed at stroke ${winner.correct.stroke}. ${sideName(round, winKey)} was ${winner.correct.sure}% sure. ${sideName(round, loseKey)} was ${loser.correct.sure}% sure.`;
 }
 
 function humanStrokeText(stroke, prefix) {

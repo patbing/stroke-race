@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
     CHECKPOINTS,
@@ -24,7 +25,7 @@ import { SUBJECTS, customSubject, randomSubject } from "../js/subjects.js";
 import { DEMO_ROUND } from "../js/demo.js";
 
 test("constants match the task card", () => {
-    assert.deepEqual([...CHECKPOINTS], [6, 12, 18, 24, 30]);
+    assert.deepEqual([...CHECKPOINTS], [2, 4, 6, 9, 13, 18, 24, 30]);
     assert.equal(COST_NOTE, "Runs on your own balance; quest credit works.");
     assert.equal(MIN_STROKES, 10);
     assert.equal(MAX_STROKES, 40);
@@ -166,6 +167,39 @@ test("isCorrect handles accents and non-Latin custom subjects", () => {
     assert.equal(isCorrect("강아지", korean), false);
 });
 
+test("isCorrect ignores articles and in/inside, on/on top of in scenes", () => {
+    const catBox = SUBJECTS.find((subject) => subject.word === "cat in a box");
+    const dogBoard = SUBJECTS.find((subject) => subject.word === "dog on a skateboard");
+    const goldfishBowl = SUBJECTS.find((subject) => subject.word === "goldfish in a bowl");
+
+    assert.equal(isCorrect("cat in a box", catBox), true);
+    assert.equal(isCorrect("the cat in the box", catBox), true);
+    assert.equal(isCorrect("cat inside a box", catBox), true);
+    assert.equal(isCorrect("cat in box", catBox), true);
+    assert.equal(isCorrect("cat inside box", catBox), true);
+    assert.equal(isCorrect("dog on a skateboard", dogBoard), true);
+    assert.equal(isCorrect("dog on top of a skateboard", dogBoard), true);
+    assert.equal(isCorrect("dog on top of the skateboard", dogBoard), true);
+    assert.equal(isCorrect("goldfish in a bowl", goldfishBowl), true);
+    assert.equal(isCorrect("goldfish inside the bowl", goldfishBowl), true);
+
+    // Scene phrasings in allowed count too, but a half answer does not.
+    assert.equal(isCorrect("goldfish bowl", goldfishBowl), true);
+    assert.equal(isCorrect("fish in a bowl", goldfishBowl), true);
+    assert.equal(isCorrect("fishbowl", goldfishBowl), true);
+    assert.equal(isCorrect("fish", goldfishBowl), false);
+    assert.equal(isCorrect("goldfish", goldfishBowl), false);
+    assert.equal(isCorrect("bowl", goldfishBowl), false);
+    assert.equal(isCorrect("cat", catBox), false);
+    assert.equal(isCorrect("box", catBox), false);
+    assert.equal(isCorrect("dog", dogBoard), false);
+    assert.equal(isCorrect("skateboard", dogBoard), false);
+
+    // in and on stay different.
+    assert.equal(isCorrect("dog in a skateboard", dogBoard), false);
+    assert.equal(isCorrect("goldfish on a bowl", goldfishBowl), false);
+});
+
 test("parseGuess checks the reply and clips sure to 0..100", () => {
     assert.deepEqual(parseGuess({ guess: "  Cat   sat ", sure: 70 }), { guess: "Cat sat", sure: 70 });
     assert.deepEqual(parseGuess({ guess: "cat", sure: "65" }), { guess: "cat", sure: 65 });
@@ -229,15 +263,17 @@ test("firstCorrect returns the first correct guess or null", () => {
 });
 
 test("checkpointsFor adds the last stroke and stays within the stroke count", () => {
-    assert.deepEqual(checkpointsFor(40), [6, 12, 18, 24, 30, 40]);
-    assert.deepEqual(checkpointsFor(36), [6, 12, 18, 24, 30, 36]);
-    assert.deepEqual(checkpointsFor(30), [6, 12, 18, 24, 30]);
-    assert.deepEqual(checkpointsFor(24), [6, 12, 18, 24]);
-    assert.deepEqual(checkpointsFor(17), [6, 12, 17]);
-    assert.deepEqual(checkpointsFor(12), [6, 12]);
-    assert.deepEqual(checkpointsFor(8), [6, 8]);
-    assert.deepEqual(checkpointsFor(6), [6]);
-    assert.deepEqual(checkpointsFor(5), [5]);
+    assert.deepEqual(checkpointsFor(40), [2, 4, 6, 9, 13, 18, 24, 30, 40]);
+    assert.deepEqual(checkpointsFor(36), [2, 4, 6, 9, 13, 18, 24, 30, 36]);
+    assert.deepEqual(checkpointsFor(30), [2, 4, 6, 9, 13, 18, 24, 30]);
+    assert.deepEqual(checkpointsFor(24), [2, 4, 6, 9, 13, 18, 24]);
+    assert.deepEqual(checkpointsFor(17), [2, 4, 6, 9, 13, 17]);
+    assert.deepEqual(checkpointsFor(12), [2, 4, 6, 9, 12]);
+    assert.deepEqual(checkpointsFor(8), [2, 4, 6, 8]);
+    assert.deepEqual(checkpointsFor(6), [2, 4, 6]);
+    assert.deepEqual(checkpointsFor(5), [2, 4, 5]);
+    assert.deepEqual(checkpointsFor(3), [2, 3]);
+    assert.deepEqual(checkpointsFor(2), [2]);
     assert.deepEqual(checkpointsFor(1), [1]);
     assert.deepEqual(checkpointsFor(0), []);
     assert.deepEqual(checkpointsFor(-4), []);
@@ -249,13 +285,14 @@ test("checkpointsFor accepts a custom list and never repeats a stroke", () => {
     assert.deepEqual(checkpointsFor(15, [3, 9, 20]), [3, 9, 15]);
     assert.deepEqual(checkpointsFor(15, [6, 6, 12, 15]), [6, 12, 15]);
     assert.deepEqual(checkpointsFor(5, [6, 12]), [5]);
+    assert.deepEqual(checkpointsFor(5, [2, 4]), [2, 4, 5]);
     assert.deepEqual(checkpointsFor(15, []), [15]);
 });
 
 test("raceCheckpoints follows the longer drawing", () => {
-    assert.deepEqual(raceCheckpoints(15, 40), [6, 12, 18, 24, 30, 40]);
-    assert.deepEqual(raceCheckpoints(20, 14), [6, 12, 18, 20]);
-    assert.deepEqual(raceCheckpoints(8, 13), [6, 12, 13]);
+    assert.deepEqual(raceCheckpoints(15, 40), [2, 4, 6, 9, 13, 18, 24, 30, 40]);
+    assert.deepEqual(raceCheckpoints(20, 14), [2, 4, 6, 9, 13, 18, 20]);
+    assert.deepEqual(raceCheckpoints(8, 13), [2, 4, 6, 9, 13]);
     assert.deepEqual(raceCheckpoints(0, 0), []);
     for (const count of [10, 11, 16, 23, 31, 39, 40]) {
         const marks = checkpointsFor(count);
@@ -301,6 +338,40 @@ test("SUBJECTS has 60 hand-written entries with allowed words", () => {
     }
 });
 
+test("SUBJECTS leaves out quick words and includes scenes with alternatives", () => {
+    const quick = [
+        "sun", "moon", "star", "house", "tree", "fish", "car", "apple", "banana",
+        "book", "key", "lock", "hat", "sock", "pizza", "umbrella", "snowman",
+        "mountain", "crown", "ghost", "kite",
+    ];
+    const words = SUBJECTS.map((subject) => subject.word.toLowerCase());
+    for (const word of quick) assert.equal(words.includes(word), false, `quick subject kept: ${word}`);
+
+    const wanted = [
+        "camel", "flamingo", "kangaroo", "hedgehog", "jellyfish", "seahorse", "snail",
+        "peacock", "squirrel", "windmill", "teapot", "tractor", "helicopter", "submarine",
+        "telescope", "cactus", "bagpipes",
+    ];
+    for (const word of wanted) assert.ok(words.includes(word), `missing subject: ${word}`);
+
+    const scenes = SUBJECTS.filter((subject) => /\b(?:in|on|inside)\b/.test(subject.word));
+    assert.ok(scenes.length >= 12, `only ${scenes.length} scene subjects`);
+    for (const name of ["cat in a box", "goldfish in a bowl", "bird on a wire", "dog on a skateboard", "candle on a cupcake"]) {
+        assert.ok(words.includes(name), `missing scene: ${name}`);
+    }
+    for (const scene of scenes) {
+        assert.ok(scene.allowed.length >= 3, `too few alternatives for ${scene.word}`);
+        for (const half of ["fish", "bowl", "cat", "box", "dog", "skateboard", "bird", "wire"]) {
+            assert.equal(isCorrect(half, scene), false, `${half} counted for ${scene.word}`);
+        }
+    }
+    const goldfish = SUBJECTS.find((subject) => subject.word === "goldfish in a bowl");
+    for (const phrase of ["goldfish bowl", "fish in a bowl", "fishbowl"]) {
+        assert.ok(goldfish.allowed.includes(phrase), `missing alternative: ${phrase}`);
+        assert.equal(isCorrect(phrase, goldfish), true);
+    }
+});
+
 test("customSubject keeps only the typed word and drops extra allowed words", () => {
     assert.deepEqual(customSubject("  Red   fox "), { word: "Red fox", allowed: [] });
     assert.equal(customSubject("   "), null);
@@ -343,5 +414,22 @@ test("DEMO_ROUND is made of valid strokes and hand-written guesses", () => {
     }
     const leftCorrect = firstCorrect(DEMO_ROUND.left.plannedGuesses);
     const rightCorrect = firstCorrect(DEMO_ROUND.right.plannedGuesses);
-    assert.deepEqual(decideWinner(leftCorrect, rightCorrect), { winner: "left", reason: "surer" });
+    assert.equal(leftCorrect.stroke, 9);
+    assert.equal(rightCorrect.stroke, 13);
+    for (const key of ["left", "right"]) {
+        const side = DEMO_ROUND[key];
+        assert.match(side.model, /Hand-drawn example/);
+        const marks = checkpointsFor(side.strokes.length);
+        for (const guess of side.plannedGuesses) assert.ok(marks.includes(guess.stroke), `${key} guess at ${guess.stroke} is not a checkpoint`);
+    }
+    assert.deepEqual(decideWinner(leftCorrect, rightCorrect), { winner: "left", reason: "earlier" });
+});
+
+test("app.js uses the new rule text, low guesser effort, and Photo finish text", () => {
+    const source = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+    assert.ok(source.includes("after strokes 2, 4, 6, 9, 13, 18, 24, 30 and the last stroke"));
+    assert.ok(source.includes('chatJson(GUESSER_MODEL, messages, { signal, reasoning_effort: "low" })'));
+    assert.ok(source.includes("Photo finish"));
+    assert.equal((source.match(/reasoning_effort/g) ?? []).length, 1);
+    assert.ok(source.includes("Hand-drawn, not live model output."));
 });
