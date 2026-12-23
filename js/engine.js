@@ -6,7 +6,7 @@ export const MAX_POINTS = 24;
 export const MIN_WIDTH = 1;
 export const MAX_WIDTH = 12;
 export const MAX_WHY_WORDS = 6;
-export const CHECKPOINTS = Object.freeze([2, 4, 6, 9, 13, 18, 24, 30]);
+export const CHECKPOINTS = Object.freeze([3, 6, 10, 15, 21, 28]);
 export const COST_NOTE = "Runs on your own balance; quest credit works.";
 
 /** A model reply that does not fit the expected form. */

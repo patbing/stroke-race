@@ -51,22 +51,22 @@ export const SUBJECTS = Object.freeze([
     { word: "treasure chest", allowed: ["chest", "treasure box", "chest of treasure", "treasure trunk"] },
     { word: "lighthouse", allowed: ["beacon", "light tower"] },
 
-    // Two-part scenes
-    { word: "cat in a box", allowed: ["cat inside a box", "cat in the box", "cat in box", "kitten in a box", "cat in a cardboard box"] },
-    { word: "goldfish in a bowl", allowed: ["goldfish bowl", "fish in a bowl", "fishbowl", "fish bowl", "goldfish inside a bowl"] },
-    { word: "bird on a wire", allowed: ["bird on wire", "bird on top of a wire", "bird on a power line", "bird on a telephone wire", "birds on a wire"] },
-    { word: "dog on a skateboard", allowed: ["dog on top of a skateboard", "dog on skateboard", "puppy on a skateboard", "dog riding a skateboard", "dog on a skate board"] },
-    { word: "candle on a cupcake", allowed: ["candle on top of a cupcake", "candle on a cake", "cupcake with a candle", "candle on cupcake"] },
-    { word: "frog on a lily pad", allowed: ["frog on a lilypad", "frog on top of a lily pad", "toad on a lily pad", "frog sitting on a lily pad"] },
-    { word: "cat on a windowsill", allowed: ["cat on a window sill", "cat on top of a windowsill", "kitten on a windowsill", "cat sitting on a windowsill"] },
-    { word: "dog in a bathtub", allowed: ["dog inside a bathtub", "dog in a bath", "dog in the bathtub", "puppy in a bathtub", "dog taking a bath"] },
-    { word: "bird in a nest", allowed: ["bird in nest", "bird inside a nest", "bird nest", "chick in a nest", "bird sitting in a nest"] },
-    { word: "duck on a pond", allowed: ["duck on pond", "duck in a pond", "duck on top of a pond", "duck swimming in a pond"] },
-    { word: "bee on a flower", allowed: ["bee on a blossom", "bee on top of a flower", "bumblebee on a flower", "bee on flower"] },
-    { word: "cat on a roof", allowed: ["cat on roof", "cat on the rooftop", "cat on top of a roof", "kitten on a roof", "cat sitting on a roof"] },
-    { word: "shirt on a clothesline", allowed: ["shirt on a clothes line", "shirt on top of a clothesline", "shirt on the clothesline", "laundry on a clothesline"] },
-    { word: "lighthouse on a cliff", allowed: ["lighthouse on a cliff top", "lighthouse on top of a cliff", "lighthouse on the coast", "lighthouse by the sea"] },
-    { word: "penguin on an iceberg", allowed: ["penguin on iceberg", "penguin on top of an iceberg", "penguin on ice", "penguin standing on an iceberg"] },
+    // Confusable single-word objects and animals
+    { word: "anchor", allowed: ["ship anchor", "boat anchor", "anchors"] },
+    { word: "saxophone", allowed: ["sax", "alto saxophone", "tenor saxophone"] },
+    { word: "ladder", allowed: ["stepladder", "step ladder", "extension ladder"] },
+    { word: "wheelbarrow", allowed: ["wheel barrow", "barrow", "garden cart"] },
+    { word: "chandelier", allowed: ["candelabra", "ceiling light", "light fixture"] },
+    { word: "scarecrow", allowed: ["bird scarer", "crop scarecrow", "straw dummy"] },
+    { word: "parachute", allowed: ["chute", "canopy", "parachute canopy"] },
+    { word: "lobster", allowed: ["crayfish", "crawfish", "clawed lobster"] },
+    { word: "ostrich", allowed: ["ostrich bird", "flightless bird"] },
+    { word: "hourglass", allowed: ["sand timer", "sandglass", "sand glass"] },
+    { word: "accordion", allowed: ["squeezebox", "squeeze box", "piano accordion"] },
+    { word: "canoe", allowed: ["dugout", "canoe boat", "paddle canoe"] },
+    { word: "igloo", allowed: ["snow house", "snow hut", "ice house"] },
+    { word: "pinwheel", allowed: ["paper windmill", "toy windmill", "whirligig"] },
+    { word: "stethoscope", allowed: ["medical stethoscope", "doctor stethoscope", "stethoscope chest piece"] },
 ]);
 
 /** Pick a random subject. */

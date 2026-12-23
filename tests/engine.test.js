@@ -25,7 +25,7 @@ import { SUBJECTS, customSubject, randomSubject } from "../js/subjects.js";
 import { DEMO_ROUND } from "../js/demo.js";
 
 test("constants match the task card", () => {
-    assert.deepEqual([...CHECKPOINTS], [2, 4, 6, 9, 13, 18, 24, 30]);
+    assert.deepEqual([...CHECKPOINTS], [3, 6, 10, 15, 21, 28]);
     assert.equal(COST_NOTE, "Runs on your own balance; quest credit works.");
     assert.equal(MIN_STROKES, 10);
     assert.equal(MAX_STROKES, 40);
@@ -167,10 +167,10 @@ test("isCorrect handles accents and non-Latin custom subjects", () => {
     assert.equal(isCorrect("강아지", korean), false);
 });
 
-test("isCorrect ignores articles and in/inside, on/on top of in scenes", () => {
-    const catBox = SUBJECTS.find((subject) => subject.word === "cat in a box");
-    const dogBoard = SUBJECTS.find((subject) => subject.word === "dog on a skateboard");
-    const goldfishBowl = SUBJECTS.find((subject) => subject.word === "goldfish in a bowl");
+test("isCorrect ignores articles and in/inside, on/on top of for typed scenes", () => {
+    const catBox = { word: "cat in a box", allowed: ["cat inside a box", "cat in the box", "cat in box", "kitten in a box"] };
+    const dogBoard = { word: "dog on a skateboard", allowed: ["dog on top of a skateboard", "dog on skateboard", "dog on a skate board"] };
+    const goldfishBowl = { word: "goldfish in a bowl", allowed: ["goldfish bowl", "fish in a bowl", "fishbowl", "fish bowl"] };
 
     assert.equal(isCorrect("cat in a box", catBox), true);
     assert.equal(isCorrect("the cat in the box", catBox), true);
@@ -198,6 +198,12 @@ test("isCorrect ignores articles and in/inside, on/on top of in scenes", () => {
     // in and on stay different.
     assert.equal(isCorrect("dog in a skateboard", dogBoard), false);
     assert.equal(isCorrect("goldfish on a bowl", goldfishBowl), false);
+
+    // Typed scene subjects keep the same wording rules.
+    assert.equal(isCorrect("cat inside a box", customSubject("cat in a box")), true);
+    assert.equal(isCorrect("cat", customSubject("cat in a box")), false);
+    assert.equal(isCorrect("goldfish bowl", customSubject("goldfish in a bowl")), false);
+    assert.equal(isCorrect("goldfish in a bowl", customSubject("goldfish in a bowl")), true);
 });
 
 test("parseGuess checks the reply and clips sure to 0..100", () => {
@@ -263,16 +269,16 @@ test("firstCorrect returns the first correct guess or null", () => {
 });
 
 test("checkpointsFor adds the last stroke and stays within the stroke count", () => {
-    assert.deepEqual(checkpointsFor(40), [2, 4, 6, 9, 13, 18, 24, 30, 40]);
-    assert.deepEqual(checkpointsFor(36), [2, 4, 6, 9, 13, 18, 24, 30, 36]);
-    assert.deepEqual(checkpointsFor(30), [2, 4, 6, 9, 13, 18, 24, 30]);
-    assert.deepEqual(checkpointsFor(24), [2, 4, 6, 9, 13, 18, 24]);
-    assert.deepEqual(checkpointsFor(17), [2, 4, 6, 9, 13, 17]);
-    assert.deepEqual(checkpointsFor(12), [2, 4, 6, 9, 12]);
-    assert.deepEqual(checkpointsFor(8), [2, 4, 6, 8]);
-    assert.deepEqual(checkpointsFor(6), [2, 4, 6]);
-    assert.deepEqual(checkpointsFor(5), [2, 4, 5]);
-    assert.deepEqual(checkpointsFor(3), [2, 3]);
+    assert.deepEqual(checkpointsFor(40), [3, 6, 10, 15, 21, 28, 40]);
+    assert.deepEqual(checkpointsFor(36), [3, 6, 10, 15, 21, 28, 36]);
+    assert.deepEqual(checkpointsFor(30), [3, 6, 10, 15, 21, 28, 30]);
+    assert.deepEqual(checkpointsFor(24), [3, 6, 10, 15, 21, 24]);
+    assert.deepEqual(checkpointsFor(17), [3, 6, 10, 15, 17]);
+    assert.deepEqual(checkpointsFor(12), [3, 6, 10, 12]);
+    assert.deepEqual(checkpointsFor(8), [3, 6, 8]);
+    assert.deepEqual(checkpointsFor(6), [3, 6]);
+    assert.deepEqual(checkpointsFor(5), [3, 5]);
+    assert.deepEqual(checkpointsFor(3), [3]);
     assert.deepEqual(checkpointsFor(2), [2]);
     assert.deepEqual(checkpointsFor(1), [1]);
     assert.deepEqual(checkpointsFor(0), []);
@@ -290,9 +296,9 @@ test("checkpointsFor accepts a custom list and never repeats a stroke", () => {
 });
 
 test("raceCheckpoints follows the longer drawing", () => {
-    assert.deepEqual(raceCheckpoints(15, 40), [2, 4, 6, 9, 13, 18, 24, 30, 40]);
-    assert.deepEqual(raceCheckpoints(20, 14), [2, 4, 6, 9, 13, 18, 20]);
-    assert.deepEqual(raceCheckpoints(8, 13), [2, 4, 6, 9, 13]);
+    assert.deepEqual(raceCheckpoints(15, 40), [3, 6, 10, 15, 21, 28, 40]);
+    assert.deepEqual(raceCheckpoints(20, 14), [3, 6, 10, 15, 20]);
+    assert.deepEqual(raceCheckpoints(8, 13), [3, 6, 10, 13]);
     assert.deepEqual(raceCheckpoints(0, 0), []);
     for (const count of [10, 11, 16, 23, 31, 39, 40]) {
         const marks = checkpointsFor(count);
@@ -338,7 +344,7 @@ test("SUBJECTS has 60 hand-written entries with allowed words", () => {
     }
 });
 
-test("SUBJECTS leaves out quick words and includes scenes with alternatives", () => {
+test("SUBJECTS leaves out quick words and two-part scenes, and fills 15 harder single words", () => {
     const quick = [
         "sun", "moon", "star", "house", "tree", "fish", "car", "apple", "banana",
         "book", "key", "lock", "hat", "sock", "pizza", "umbrella", "snowman",
@@ -354,21 +360,28 @@ test("SUBJECTS leaves out quick words and includes scenes with alternatives", ()
     ];
     for (const word of wanted) assert.ok(words.includes(word), `missing subject: ${word}`);
 
-    const scenes = SUBJECTS.filter((subject) => /\b(?:in|on|inside)\b/.test(subject.word));
-    assert.ok(scenes.length >= 12, `only ${scenes.length} scene subjects`);
-    for (const name of ["cat in a box", "goldfish in a bowl", "bird on a wire", "dog on a skateboard", "candle on a cupcake"]) {
-        assert.ok(words.includes(name), `missing scene: ${name}`);
-    }
-    for (const scene of scenes) {
-        assert.ok(scene.allowed.length >= 3, `too few alternatives for ${scene.word}`);
-        for (const half of ["fish", "bowl", "cat", "box", "dog", "skateboard", "bird", "wire"]) {
-            assert.equal(isCorrect(half, scene), false, `${half} counted for ${scene.word}`);
+    const harder = [
+        "anchor", "saxophone", "ladder", "wheelbarrow", "chandelier", "scarecrow",
+        "parachute", "lobster", "ostrich", "hourglass", "accordion", "canoe", "igloo",
+        "pinwheel", "stethoscope",
+    ];
+    for (const word of harder) {
+        const subject = SUBJECTS.find((item) => item.word === word);
+        assert.ok(subject, `missing harder subject: ${word}`);
+        assert.ok(subject.allowed.length >= 1, `no common other names for ${word}`);
+        for (const allowed of subject.allowed) {
+            assert.equal(isCorrect(allowed, subject), true, `${allowed} should count for ${word}`);
+            assert.doesNotMatch(allowed, /\b(?:in|on|inside|with)\b/, `${word} has a scene-style alternative: ${allowed}`);
         }
     }
-    const goldfish = SUBJECTS.find((subject) => subject.word === "goldfish in a bowl");
-    for (const phrase of ["goldfish bowl", "fish in a bowl", "fishbowl"]) {
-        assert.ok(goldfish.allowed.includes(phrase), `missing alternative: ${phrase}`);
-        assert.equal(isCorrect(phrase, goldfish), true);
+
+    const scenes = SUBJECTS.filter((subject) => /\b(?:in|on|inside)\b/.test(subject.word));
+    assert.equal(scenes.length, 0, `scene subjects kept: ${scenes.map((scene) => scene.word).join(", ")}`);
+    for (const oldScene of [
+        "cat in a box", "goldfish in a bowl", "bird on a wire", "dog on a skateboard", "candle on a cupcake",
+        "penguin on an iceberg", "lighthouse on a cliff", "shirt on a clothesline",
+    ]) {
+        assert.equal(words.includes(oldScene), false, `old scene kept: ${oldScene}`);
     }
 });
 
@@ -414,8 +427,8 @@ test("DEMO_ROUND is made of valid strokes and hand-written guesses", () => {
     }
     const leftCorrect = firstCorrect(DEMO_ROUND.left.plannedGuesses);
     const rightCorrect = firstCorrect(DEMO_ROUND.right.plannedGuesses);
-    assert.equal(leftCorrect.stroke, 9);
-    assert.equal(rightCorrect.stroke, 13);
+    assert.equal(leftCorrect.stroke, 10);
+    assert.equal(rightCorrect.stroke, 15);
     for (const key of ["left", "right"]) {
         const side = DEMO_ROUND[key];
         assert.match(side.model, /Hand-drawn example/);
@@ -427,9 +440,596 @@ test("DEMO_ROUND is made of valid strokes and hand-written guesses", () => {
 
 test("app.js uses the new rule text, low guesser effort, and Photo finish text", () => {
     const source = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
-    assert.ok(source.includes("after strokes 2, 4, 6, 9, 13, 18, 24, 30 and the last stroke"));
+    assert.ok(source.includes("after strokes 3, 6, 10, 15, 21, 28 and the last stroke"));
     assert.ok(source.includes('chatJson(GUESSER_MODEL, messages, { signal, reasoning_effort: "low" })'));
     assert.ok(source.includes("Photo finish"));
     assert.equal((source.match(/reasoning_effort/g) ?? []).length, 1);
     assert.ok(source.includes("Hand-drawn, not live model output."));
+});
+
+// ---------------------------------------------------------------------------
+// Live-round harness: fake DOM + fake fetch to check prefetch behaviour
+// ---------------------------------------------------------------------------
+
+const canvasByDataUrl = new Map();
+let canvasSeq = 0;
+const rafCallbacks = new Map();
+let rafSeq = 0;
+let frameTime = 1000;
+const requestLog = [];
+let fetchHandler = () => ({ guess: "dog", sure: 20 });
+
+function makeFakeContext(canvas) {
+    const ops = [];
+    return {
+        ops,
+        fillStyle: "#000000",
+        strokeStyle: "#000000",
+        lineWidth: 1,
+        lineCap: "butt",
+        lineJoin: "miter",
+        font: "",
+        textBaseline: "top",
+        fillRect(x, y, w, h) {
+            if (x === 0 && y === 0 && w === canvas.width && h === canvas.height) ops.length = 0;
+            ops.push(["fillRect", this.fillStyle, x, y, w, h]);
+        },
+        save() { ops.push(["save"]); },
+        restore() { ops.push(["restore"]); },
+        beginPath() { ops.push(["beginPath"]); },
+        moveTo(x, y) { ops.push(["moveTo", x, y]); },
+        lineTo(x, y) { ops.push(["lineTo", x, y]); },
+        arc(x, y, r, start, end) { ops.push(["arc", x, y, r, start, end]); },
+        stroke() { ops.push(["stroke", this.strokeStyle, this.lineWidth]); },
+        fill() { ops.push(["fill", this.fillStyle]); },
+        fillText(text, x, y) { ops.push(["fillText", text, x, y]); },
+        measureText(text) { return { width: String(text).length * 9 }; },
+        clearRect(x, y, w, h) { ops.push(["clearRect", x, y, w, h]); },
+    };
+}
+
+class FakeNode {
+    constructor(tag) {
+        this.tagName = String(tag ?? "").toUpperCase();
+        this.children = [];
+        this.parentNode = null;
+        this.listeners = new Map();
+        this.attributes = new Map();
+        this.className = "";
+        this._text = "";
+        this.disabled = false;
+        this.hidden = false;
+        this.value = "";
+        this.checked = false;
+        this.selected = false;
+        this.width = 0;
+        this.height = 0;
+    }
+    get isConnected() { return true; }
+    get textContent() { return this._text + this.children.map((child) => child.textContent).join(""); }
+    set textContent(value) { this._text = String(value ?? ""); this.children = []; }
+    addEventListener(type, fn) {
+        if (!this.listeners.has(type)) this.listeners.set(type, []);
+        this.listeners.get(type).push(fn);
+    }
+    removeEventListener(type, fn) {
+        const list = this.listeners.get(type);
+        if (list) this.listeners.set(type, list.filter((item) => item !== fn));
+    }
+    dispatch(type, extra = {}) {
+        const event = { type, target: this, preventDefault() {}, stopPropagation() {}, ...extra };
+        for (const fn of [...(this.listeners.get(type) ?? [])]) fn(event);
+    }
+    appendChild(child) { child.parentNode = this; this.children.push(child); return child; }
+    remove() {
+        if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((child) => child !== this);
+        this.parentNode = null;
+    }
+    replaceChildren(...items) { this.children = []; this._text = ""; for (const item of items) this.appendChild(item); }
+    setAttribute(name, value) { this.attributes.set(name, String(value)); }
+    getAttribute(name) { return this.attributes.get(name) ?? null; }
+    removeAttribute(name) { this.attributes.delete(name); }
+    focus() { this.focused = true; }
+    click() { this.dispatch("click"); }
+}
+
+class FakeText extends FakeNode {
+    constructor(text) { super("#text"); this._text = String(text); }
+}
+
+class FakeCanvas extends FakeNode {
+    constructor() { super("canvas"); this.ctx = makeFakeContext(this); }
+    getContext(kind) { return kind === "2d" ? this.ctx : null; }
+    toDataURL() {
+        const url = `data:image/png;fake,${++canvasSeq}`;
+        canvasByDataUrl.set(url, this);
+        return url;
+    }
+    toBlob(callback) { callback(null); }
+}
+
+const mainNode = new FakeNode("main");
+const liveNode = new FakeNode("div");
+const fakeDocument = {
+    body: new FakeNode("body"),
+    createElement(tag) { return String(tag).toLowerCase() === "canvas" ? new FakeCanvas() : new FakeNode(tag); },
+    createTextNode(text) { return new FakeText(text); },
+    getElementById(id) { return id === "live" ? liveNode : null; },
+    querySelector(selector) {
+        if (selector === "main") return mainNode;
+        if (selector === "polli-connect") return { apiKey: "test-key" };
+        return null;
+    },
+    addEventListener() {},
+    removeEventListener() {},
+};
+const fakeWindow = {
+    setInterval() { return 0; },
+    clearInterval() {},
+    setTimeout(fn) { fn(); return 0; },
+    clearTimeout() {},
+    addEventListener() {},
+    removeEventListener() {},
+    matchMedia() { return { matches: false }; },
+    requestAnimationFrame(callback) { return globalThis.requestAnimationFrame(callback); },
+    cancelAnimationFrame(id) { globalThis.cancelAnimationFrame(id); },
+};
+globalThis.Node = FakeNode;
+globalThis.document = fakeDocument;
+globalThis.window = fakeWindow;
+globalThis.requestAnimationFrame = (callback) => {
+    const id = ++rafSeq;
+    rafCallbacks.set(id, callback);
+    return id;
+};
+globalThis.cancelAnimationFrame = (id) => { rafCallbacks.delete(id); };
+
+function asFetchResponse(value) {
+    if (value && typeof value === "object" && typeof value.json === "function") return value;
+    const content = typeof value === "string" ? value : JSON.stringify(value);
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content } }] }) };
+}
+
+globalThis.fetch = (url, init = {}) => {
+    const request = { url, method: init.method, body: JSON.parse(init.body), signal: init.signal, aborted: false };
+    const index = requestLog.length;
+    requestLog.push(request);
+    return new Promise((resolve, reject) => {
+        let settled = false;
+        const finish = (fn, value) => {
+            if (settled) return;
+            settled = true;
+            request.signal?.removeEventListener("abort", onAbort);
+            fn(value);
+        };
+        const onAbort = () => {
+            request.aborted = true;
+            const error = new Error("The operation was aborted.");
+            error.name = "AbortError";
+            finish(reject, error);
+        };
+        if (request.signal?.aborted) {
+            onAbort();
+            return;
+        }
+        request.signal?.addEventListener("abort", onAbort, { once: true });
+        Promise.resolve().then(() => fetchHandler(request, index)).then(
+            (value) => { if (!request.signal?.aborted) finish(resolve, asFetchResponse(value)); },
+            (error) => { if (!request.signal?.aborted) finish(reject, error); },
+        );
+    });
+};
+
+const appModule = await import("../js/app.js");
+const appTest = appModule.__testing;
+
+async function flush(turns = 6) {
+    for (let i = 0; i < turns; i++) await new Promise((resolve) => setImmediate(resolve));
+}
+
+function stepFrame(delta = 100) {
+    const entries = [...rafCallbacks.entries()];
+    rafCallbacks.clear();
+    if (!entries.length) return false;
+    frameTime += delta;
+    for (const [, callback] of entries) callback(frameTime);
+    return true;
+}
+
+function resetHarness() {
+    requestLog.length = 0;
+    canvasByDataUrl.clear();
+    rafCallbacks.clear();
+    frameTime = 1000;
+}
+
+function imageUrlOf(request) {
+    const content = request.body?.messages?.[1]?.content;
+    if (!Array.isArray(content)) return "";
+    return content.find((part) => part?.type === "image_url")?.image_url?.url ?? "";
+}
+
+function canvasFor(request) {
+    return canvasByDataUrl.get(imageUrlOf(request));
+}
+
+function strokeColorOf(canvas) {
+    for (const op of canvas?.ctx.ops ?? []) {
+        if ((op[0] === "stroke" || op[0] === "fill") && op[1] !== "#ffffff") return op[1];
+    }
+    return "";
+}
+
+function drawnStrokes(canvas) {
+    return (canvas?.ctx.ops ?? []).filter((op) => op[0] === "save").length;
+}
+
+function requestsAt(cp) {
+    return requestLog.filter((request) => drawnStrokes(canvasFor(request)) === cp);
+}
+
+function makeTestStrokes(count, color = "#111111") {
+    return Array.from({ length: count }, (_, index) => ({
+        color,
+        width: 2,
+        points: [[10, 10 + (index % 20) * 3], [30, 20 + (index % 20) * 3]],
+        why: `test stroke ${index + 1}`,
+    }));
+}
+
+function startRound({
+    subject = { word: "cat", allowed: ["kitten"] },
+    leftCount = 16,
+    rightCount = 16,
+    hideSubject = false,
+    demo = false,
+    leftModel = "Left model",
+    rightModel = "Right model",
+    leftStrokes,
+    rightStrokes,
+    plannedLeft,
+    plannedRight,
+} = {}) {
+    appTest.cancelCurrent();
+    resetHarness();
+    const state = appTest.state;
+    state.abort = new AbortController();
+    state.screen = "arena";
+    state.busy = false;
+    state.hideSubject = hideSubject;
+    const round = appTest.makeRound({
+        demo,
+        subject,
+        hideSubject,
+        left: {
+            model: leftModel,
+            strokes: leftStrokes ?? makeTestStrokes(leftCount, "#111111"),
+            plannedGuesses: plannedLeft,
+        },
+        right: {
+            model: rightModel,
+            strokes: rightStrokes ?? makeTestStrokes(rightCount, "#222222"),
+            plannedGuesses: plannedRight,
+        },
+    });
+    appTest.startArena(round, state.runToken);
+    return { round, state, play: state.play, dom: state.dom, token: state.runToken };
+}
+
+async function runToCheckpoint(cp, { maxSteps = 800, delta = 100 } = {}) {
+    const state = appTest.state;
+    for (let step = 0; step < maxSteps; step++) {
+        await flush(4);
+        const play = state.play;
+        if (!play) return false;
+        if (play.handled.has(cp) && play.pos >= cp - 1e-6) return true;
+        if (!rafCallbacks.size) {
+            if (play.checking) return play.handled.has(cp);
+            return false;
+        }
+        stepFrame(delta);
+    }
+    return false;
+}
+
+test("prefetch draws off-screen, hides answers, and shows fast replies at once", async (t) => {
+    t.after(() => appTest.cancelCurrent());
+    fetchHandler = () => ({ guess: "dog", sure: 20 });
+    const { round, state, play, dom } = startRound();
+
+    assert.equal(requestLog.length, 2, "one prefetch per side starts with the round");
+    assert.deepEqual(requestLog.map((request) => drawnStrokes(canvasFor(request))), [3, 3]);
+    assert.notEqual(canvasFor(requestLog[0]), dom.leftCanvas);
+    assert.notEqual(canvasFor(requestLog[1]), dom.rightCanvas);
+    assert.equal(drawnStrokes(dom.leftCanvas), 0);
+    assert.equal(play.pos, 0);
+
+    await flush(8);
+    assert.equal(play.prefetch.sides.left.status, "done");
+    assert.equal(round.left.guesses.length, 0, "prefetched answer must not be recorded early");
+    assert.equal(round.right.guesses.length, 0);
+    assert.doesNotMatch(dom.leftStatus.textContent, /dog|Not yet/);
+    assert.doesNotMatch(dom.logLeft.textContent, /dog/);
+    assert.doesNotMatch(dom.arenaStatus.textContent, /dog/);
+    assert.equal(liveNode.textContent.includes("dog"), false);
+
+    assert.equal(await runToCheckpoint(3), true);
+    await flush(8);
+    assert.deepEqual(round.left.guesses, [{ stroke: 3, guess: "dog", sure: 20, correct: false }]);
+    assert.deepEqual(round.right.guesses, [{ stroke: 3, guess: "dog", sure: 20, correct: false }]);
+    assert.equal(requestsAt(3).length, 2, "no second request at the checkpoint for a ready prefetch");
+    assert.deepEqual(dom.leftCanvas.ctx.ops, canvasFor(requestLog[0]).ctx.ops, "same drawing code and result as off-screen");
+    assert.deepEqual(dom.rightCanvas.ctx.ops, canvasFor(requestLog[1]).ctx.ops);
+    assert.equal(play.pos, 3);
+    assert.equal(requestLog.length, 4, "the next checkpoint is already prefetching while still at stroke 3");
+    assert.deepEqual(requestLog.slice(2).map((request) => drawnStrokes(canvasFor(request))), [6, 6]);
+
+    assert.equal(await runToCheckpoint(6), true);
+    await flush(8);
+    assert.equal(round.left.guesses.length, 2);
+    assert.equal(round.left.guesses[1].stroke, 6);
+    assert.equal(requestsAt(6).length, 2);
+    assert.equal(requestsAt(3).length, 2);
+    assert.equal(round.left.guesses[0].stroke, 3);
+    assert.equal(state.screen, "arena");
+});
+
+test("slow 5 second replies are awaited without a duplicate request", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    t.after(() => appTest.cancelCurrent());
+    fetchHandler = () => new Promise((resolve) => {
+        setTimeout(() => resolve({ guess: "dog", sure: 30 }), 5000);
+    });
+    const { round, play, dom } = startRound();
+    await flush(8);
+    assert.equal(requestLog.length, 2);
+
+    assert.equal(await runToCheckpoint(3), true);
+    await flush(8);
+    assert.equal(play.checking, true);
+    assert.equal(round.left.guesses.length, 0);
+    assert.equal(round.right.guesses.length, 0);
+    assert.equal(requestLog.length, 2, "waiting on the prefetch must not send a duplicate");
+    assert.match(dom.arenaStatus.textContent, /The guesser is looking at stroke 3/);
+    assert.match(dom.leftStatus.textContent, /Guessing at stroke 3/);
+
+    t.mock.timers.tick(4999);
+    await flush(8);
+    assert.equal(play.checking, true, "still waiting at 4.999 seconds");
+    assert.equal(round.left.guesses.length, 0);
+    assert.equal(requestLog.length, 2);
+
+    t.mock.timers.tick(1);
+    await flush(10);
+    assert.equal(play.checking, false);
+    assert.deepEqual(round.left.guesses, [{ stroke: 3, guess: "dog", sure: 30, correct: false }]);
+    assert.deepEqual(round.right.guesses, [{ stroke: 3, guess: "dog", sure: 30, correct: false }]);
+    assert.equal(requestsAt(3).length, 2);
+    assert.equal(requestLog.length, 4, "after the slow answer lands, the next checkpoint prefetches");
+    assert.deepEqual(requestLog.slice(2).map((request) => drawnStrokes(canvasFor(request))), [6, 6]);
+});
+
+test("a failed prefetch stays quiet until the checkpoint, then uses the error and retry flow", async (t) => {
+    t.after(() => appTest.cancelCurrent());
+    fetchHandler = () => { throw new Error("Failed to fetch"); };
+    const { round, play, dom } = startRound();
+    await flush(8);
+    assert.equal(requestLog.length, 2);
+    assert.equal(play.prefetch.sides.left.status, "failed");
+    assert.equal(play.error, null);
+    assert.equal(dom.errorBox.hidden, true, "a prefetch failure does not show early");
+    assert.equal(round.left.guesses.length, 0);
+    assert.doesNotMatch(dom.arenaStatus.textContent, /stopped/i);
+
+    assert.equal(await runToCheckpoint(3), true);
+    await flush(8);
+    assert.equal(dom.errorBox.hidden, false);
+    assert.match(dom.errorText.textContent, /Could not reach Pollinations/);
+    assert.equal(play.checking, true);
+    assert.equal(requestLog.length, 2, "the failed prefetch is reported as-is at the checkpoint");
+    assert.equal(requestsAt(3).length, 2);
+    assert.equal(round.left.guesses.length, 0);
+
+    fetchHandler = () => ({ guess: "dog", sure: 25 });
+    dom.errorRetry.dispatch("click");
+    await flush(12);
+    assert.equal(dom.errorBox.hidden, true);
+    assert.equal(play.error, null);
+    assert.equal(play.checking, false);
+    assert.deepEqual(round.left.guesses, [{ stroke: 3, guess: "dog", sure: 25, correct: false }]);
+    assert.deepEqual(round.right.guesses, [{ stroke: 3, guess: "dog", sure: 25, correct: false }]);
+    assert.equal(requestsAt(3).length, 4, "Try again asks both sides fresh at the checkpoint");
+    assert.equal(canvasFor(requestLog[2]), dom.leftCanvas, "the retry sends the visible canvas");
+    assert.equal(canvasFor(requestLog[3]), dom.rightCanvas);
+    assert.equal(play.pos, 3);
+    assert.equal(requestsAt(6).length, 2, "after a successful retry the next checkpoint prefetches");
+});
+
+test("leaving mid-round aborts pending prefetch requests and shows nothing later", async (t) => {
+    t.after(() => appTest.cancelCurrent());
+    const pending = [];
+    fetchHandler = () => new Promise((resolve) => pending.push(resolve));
+    const { state, play } = startRound();
+    await flush(8);
+    assert.equal(requestLog.length, 2);
+    assert.ok(requestLog.every((request) => request.signal.aborted === false && request.aborted === false));
+
+    stepFrame(100);
+    stepFrame(100);
+    await flush(4);
+    assert.ok(play.pos > 0 && play.pos < 3);
+
+    appTest.backToStart();
+    await flush(8);
+    assert.equal(state.screen, "start");
+    assert.equal(state.round, null);
+    assert.equal(state.play, null);
+    assert.ok(requestLog.every((request) => request.signal.aborted === true && request.aborted === true));
+
+    for (const resolve of pending) resolve({ guess: "cat", sure: 99 });
+    await flush(10);
+    assert.equal(requestLog.length, 2, "no new requests after leaving");
+    assert.equal(state.screen, "start");
+    assert.equal(liveNode.textContent.includes("cat"), false);
+});
+
+test("leaving while waiting at a checkpoint aborts the wait without an error screen", async (t) => {
+    t.after(() => appTest.cancelCurrent());
+    const pending = [];
+    fetchHandler = () => new Promise((resolve) => pending.push(resolve));
+    const { round, state, play } = startRound();
+    await flush(8);
+    assert.equal(requestLog.length, 2);
+    assert.equal(await runToCheckpoint(3), true);
+    await flush(8);
+    assert.equal(play.checking, true);
+    assert.match(state.dom.arenaStatus.textContent, /The guesser is looking at stroke 3/);
+
+    appTest.backToStart();
+    await flush(8);
+    assert.equal(state.screen, "start");
+    assert.equal(state.play, null);
+    assert.equal(state.round, null);
+    assert.equal(round.left.guesses.length, 0);
+    assert.equal(round.right.guesses.length, 0);
+    assert.ok(requestLog.every((request) => request.signal.aborted === true && request.aborted === true));
+
+    for (const resolve of pending) resolve({ guess: "cat", sure: 99 });
+    await flush(10);
+    assert.equal(requestLog.length, 2);
+    assert.equal(state.screen, "start");
+    assert.equal(round.left.guesses.length, 0);
+    assert.equal(liveNode.textContent.includes("cat"), false);
+});
+
+test("after one side guesses right, its side is not asked again and no prefetch keeps running", async (t) => {
+    t.after(() => appTest.cancelCurrent());
+    let releaseRight = null;
+    fetchHandler = (request) => {
+        if (strokeColorOf(canvasFor(request)) === "#111111") return { guess: "cat", sure: 85 };
+        return new Promise((resolve) => { releaseRight = () => resolve({ guess: "dog", sure: 30 }); });
+    };
+    const { round, play, dom } = startRound();
+    await flush(8);
+    assert.equal(requestLog.length, 2);
+
+    assert.equal(await runToCheckpoint(3), true);
+    await flush(8);
+    assert.equal(play.checking, true);
+    assert.equal(round.left.correct.stroke, 3, "the ready correct answer is recorded while the other side is still pending");
+    assert.equal(round.right.correct, null);
+    assert.equal(requestLog.length, 2);
+    assert.equal(requestLog[1].signal.aborted, false, "the other side at the same checkpoint is still allowed to tie or win");
+
+    releaseRight();
+    await flush(12);
+    assert.equal(play.checking, false);
+    assert.equal(round.right.guesses.length, 1);
+    assert.equal(round.right.guesses[0].correct, false);
+    assert.equal(requestLog.length, 2, "no prefetch starts after the round is decided");
+
+    for (let i = 0; i < 4; i++) stepFrame(100);
+    await flush(6);
+    assert.ok(play.pos > 3 && play.pos < 6);
+    assert.equal(requestLog.length, 2, "no background guess runs after the round is decided");
+
+    fetchHandler = () => ({ guess: "dog", sure: 30 });
+    assert.equal(await runToCheckpoint(6), true);
+    await flush(12);
+    assert.equal(requestLog.length, 3, "only the side without a right guess is asked, at the checkpoint itself");
+    assert.equal(strokeColorOf(canvasFor(requestLog[2])), "#222222");
+    assert.equal(canvasFor(requestLog[2]), dom.rightCanvas);
+    assert.equal(round.right.guesses.length, 2);
+    assert.equal(round.right.guesses[1].stroke, 6);
+    assert.equal(round.left.guesses.length, 1, "the side that already guessed right is not asked again");
+    assert.equal(requestLog.filter((request) => strokeColorOf(canvasFor(request)) === "#111111").length, 1);
+    assert.equal(play.checking, false);
+});
+
+test("slider jumps skip checkpoints cleanly and discard the stale prefetch", async (t) => {
+    t.after(() => appTest.cancelCurrent());
+    const pending = [];
+    fetchHandler = () => new Promise((resolve) => pending.push(resolve));
+    const { round, state, play, dom } = startRound({ subject: { word: "cat", allowed: [] } });
+    await flush(8);
+    assert.equal(requestLog.length, 2);
+    assert.equal(play.prefetch.cp, 3);
+
+    dom.slider.value = "7";
+    dom.slider.dispatch("input");
+    await flush(8);
+    assert.equal(play.pos, 7);
+    assert.equal(play.playing, false);
+    assert.equal(play.prefetch.cp, null);
+    assert.ok(requestLog.every((request) => request.signal.aborted === true && request.aborted === true));
+    assert.equal(round.left.guesses.length, 0);
+    assert.equal(dom.clock.textContent, "Stroke 7 / 16");
+
+    fetchHandler = () => ({ guess: "dog", sure: 40 });
+    dom.playBtn.dispatch("click");
+    await flush(10);
+    assert.equal(play.playing, true);
+    assert.equal(play.prefetch.cp, 10, "the next unchecked checkpoint gets prefetched");
+    assert.equal(requestsAt(10).length, 2);
+    assert.deepEqual(requestLog.slice(2).map((request) => drawnStrokes(canvasFor(request))), [10, 10]);
+    assert.equal(requestLog.length, 4);
+
+    assert.equal(await runToCheckpoint(10), true);
+    await flush(10);
+    assert.equal(play.checking, false);
+    assert.deepEqual(round.left.guesses, [{ stroke: 10, guess: "dog", sure: 40, correct: false }]);
+    assert.deepEqual(round.right.guesses, [{ stroke: 10, guess: "dog", sure: 40, correct: false }]);
+    assert.equal(requestsAt(10).length, 2);
+    assert.equal(requestLog.length, 6, "normal prefetch resumes from the new position");
+    assert.equal(state.screen, "arena");
+});
+
+test("slider to the last stroke finishes the round and aborts the pending prefetch", async (t) => {
+    t.after(() => appTest.cancelCurrent());
+    const pending = [];
+    fetchHandler = () => new Promise((resolve) => pending.push(resolve));
+    const { state, play, dom } = startRound({ subject: { word: "cat", allowed: [] } });
+    await flush(8);
+    assert.equal(requestLog.length, 2);
+
+    dom.slider.value = "16";
+    dom.slider.dispatch("input");
+    await flush(6);
+    assert.equal(play.pos, 16);
+    assert.ok(requestLog.every((request) => request.signal.aborted === true && request.aborted === true));
+
+    dom.playBtn.dispatch("click");
+    await flush(10);
+    assert.equal(state.screen, "result");
+    assert.equal(state.play, null);
+    assert.equal(requestLog.length, 2);
+    for (const resolve of pending) resolve({ guess: "cat", sure: 99 });
+    await flush(8);
+    assert.equal(requestLog.length, 2);
+});
+
+test("demo round plays through the new checkpoints with no network requests", async (t) => {
+    t.after(() => appTest.cancelCurrent());
+    fetchHandler = () => { throw new Error("demo should not use the network"); };
+    const { round, state } = startRound({
+        demo: true,
+        subject: DEMO_ROUND.subject,
+        leftModel: DEMO_ROUND.left.model,
+        rightModel: DEMO_ROUND.right.model,
+        leftStrokes: cleanStrokes(DEMO_ROUND.left.strokes),
+        rightStrokes: cleanStrokes(DEMO_ROUND.right.strokes),
+        plannedLeft: DEMO_ROUND.left.plannedGuesses,
+        plannedRight: DEMO_ROUND.right.plannedGuesses,
+    });
+    for (let i = 0; i < 500 && state.screen === "arena"; i++) {
+        await flush(4);
+        if (rafCallbacks.size) stepFrame(100);
+        else await flush(6);
+    }
+    assert.equal(state.screen, "result");
+    assert.equal(requestLog.length, 0);
+    assert.equal(round.left.correct.stroke, 10);
+    assert.equal(round.right.correct.stroke, 15);
+    assert.equal(round.left.guesses.length, 3);
+    assert.equal(round.right.guesses.length, 4);
 });

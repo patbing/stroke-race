@@ -48,8 +48,9 @@ const GUESSER_RULES = [
     "If the picture is still rough, still give your best guess and a lower sure score.",
 ].join(" ");
 
-const app = document.querySelector("main");
-const liveRegion = document.getElementById("live");
+const hasDom = typeof document !== "undefined" && typeof window !== "undefined";
+const app = hasDom ? document.querySelector("main") : null;
+const liveRegion = hasDom ? document.getElementById("live") : null;
 
 const state = {
     leftModel: PAINTER_MODELS[0],
@@ -145,9 +146,11 @@ function syncAuth() {
     button.textContent = ready ? "Start race" : "Connect at the top right to play live";
 }
 
-window.setInterval(syncAuth, 400);
-window.addEventListener("focus", syncAuth);
-document.addEventListener("click", syncAuth);
+if (hasDom) {
+    window.setInterval(syncAuth, 400);
+    window.addEventListener("focus", syncAuth);
+    document.addEventListener("click", syncAuth);
+}
 
 function cancelCurrent() {
     state.runToken += 1;
@@ -155,6 +158,7 @@ function cancelCurrent() {
         state.abort.abort();
         state.abort = null;
     }
+    if (state.play) cancelPrefetch(state.play);
     state.busy = false;
     if (state.play?.raf) cancelAnimationFrame(state.play.raf);
     state.round = null;
@@ -275,7 +279,7 @@ function renderStart({ focus = false, message = "" } = {}) {
             h("ol", { class: "rules" },
                 h("li", {}, h("b", { "aria-hidden": "true" }, "01"), h("span", {}, "Pick a subject, or let the app pick one. Hide it if you want to guess too.")),
                 h("li", {}, h("b", { "aria-hidden": "true" }, "02"), h("span", {}, "Both painters send 15 to 40 strokes. Both canvases replay in the same beat.")),
-                h("li", {}, h("b", { "aria-hidden": "true" }, "03"), h("span", {}, "The guesser looks early and often: after strokes 2, 4, 6, 9, 13, 18, 24, 30 and the last stroke. First right guess wins.")),
+                h("li", {}, h("b", { "aria-hidden": "true" }, "03"), h("span", {}, "The guesser looks early and often: after strokes 3, 6, 10, 15, 21, 28 and the last stroke. First right guess wins.")),
             ),
         ),
         h("div", { class: "setup" },
@@ -609,6 +613,101 @@ function renderCanvas(canvas, strokes, pos) {
 }
 
 // ---------------------------------------------------------------------------
+// Next-checkpoint prefetch
+// ---------------------------------------------------------------------------
+
+function newPrefetchState() {
+    return { cp: null, controller: null, sides: { left: null, right: null } };
+}
+
+/** Abort anything still in flight for the prefetch and forget its answers. */
+function cancelPrefetch(play = state.play) {
+    const prefetch = play?.prefetch;
+    if (!prefetch) return;
+    const waiting = ["left", "right"].some((key) => prefetch.sides[key]?.status === "pending");
+    if (waiting && prefetch.controller) prefetch.controller.abort();
+    play.prefetch = newPrefetchState();
+}
+
+function nextCheckpoint(play, round) {
+    for (const cp of round.checkpoints) {
+        if (!play.handled.has(cp) && cp > play.pos + 1e-6) return cp;
+    }
+    return null;
+}
+
+/** True once at least one side has guessed right, so the winner can no longer change. */
+function roundDecided(round) {
+    return Boolean(round.left.correct || round.right.correct);
+}
+
+/** Draw strokes up to pos on an off-screen canvas with the same drawing code as the boards. */
+function canvasDataUrlAt(strokes, pos) {
+    const canvas = document.createElement("canvas");
+    canvas.width = CANVAS_SIZE;
+    canvas.height = CANVAS_SIZE;
+    renderCanvas(canvas, strokes, pos);
+    return canvas.toDataURL("image/png");
+}
+
+function abortError(message) {
+    const error = new Error(message);
+    error.name = "AbortError";
+    return error;
+}
+
+function prefetchSignal(controller) {
+    const roundSignal = state.abort?.signal;
+    if (roundSignal && typeof AbortSignal.any === "function") {
+        return AbortSignal.any([roundSignal, controller.signal]);
+    }
+    return controller.signal;
+}
+
+/**
+ * Start one background guess request per eligible side for the next unhandled
+ * checkpoint. Answers stay in play.prefetch until that checkpoint is reached.
+ */
+function startPrefetch(round, play, dom, token) {
+    if (!round || !play || !dom || round.demo) return;
+    if (token !== state.runToken || play.finished || play.checking) return;
+    if (roundDecided(round)) {
+        cancelPrefetch(play);
+        return;
+    }
+    const cp = nextCheckpoint(play, round);
+    if (cp === null || play.prefetch.cp === cp) return;
+    cancelPrefetch(play);
+    const sides = ["left", "right"].filter((key) => !round[key].correct);
+    if (!sides.length) return;
+    const controller = new AbortController();
+    const prefetch = { cp, controller, sides: { left: null, right: null } };
+    play.prefetch = prefetch;
+    for (const key of sides) {
+        const side = round[key];
+        const entry = { cp, key, status: "pending", answer: null, error: null, promise: null };
+        prefetch.sides[key] = entry;
+        entry.promise = (async () => {
+            try {
+                const dataUrl = canvasDataUrlAt(side.strokes, cp);
+                const answer = await requestGuess(dataUrl, prefetchSignal(controller));
+                if (controller.signal.aborted) {
+                    entry.status = "failed";
+                    entry.error = abortError("The guess was cancelled.");
+                    return entry;
+                }
+                entry.answer = { guess: answer.guess, sure: answer.sure };
+                entry.status = "done";
+            } catch (error) {
+                entry.status = "failed";
+                entry.error = error instanceof Error ? error : new Error(String(error));
+            }
+            return entry;
+        })();
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Arena playback
 // ---------------------------------------------------------------------------
 
@@ -650,6 +749,7 @@ function startArena(round, token) {
         finished: false,
         handled: new Set(),
         attempt: null,
+        prefetch: newPrefetchState(),
         error: null,
         raf: 0,
         lastTs: 0,
@@ -814,6 +914,7 @@ function buildArena(round, token) {
         if (!play || play.checking || play.finished) return;
         play.playing = false;
         play.pos = Math.max(0, Math.min(round.maxStrokes, Number(slider.value) || 0));
+        if (play.prefetch.cp !== null && play.prefetch.cp <= play.pos + 1e-6) cancelPrefetch(play);
         renderAll();
         updatePlayButton();
         setArenaStatus(`Showing stroke ${Math.round(play.pos)} of ${round.maxStrokes}.`);
@@ -1049,6 +1150,7 @@ function resumePlayback(token, { silent = false } = {}) {
     play.playing = true;
     play.lastTs = 0;
     updatePlayButton();
+    startPrefetch(round, play, state.dom, token);
     if (!play.raf) play.raf = requestAnimationFrame((ts) => tick(ts, token));
     if (!silent) {
         announce(play.pos <= 0
@@ -1071,10 +1173,10 @@ async function runCheckpoint(cp, token) {
     updateStatusPanels();
     setPlaybackLocked(true);
     updatePlayButton();
-    setArenaStatus(`Checkpoint at stroke ${cp}. The guesser is looking at both canvases.`);
+    setArenaStatus(`The guesser is looking at stroke ${cp}...`);
     announce(round.hideSubject
-        ? `Paused at stroke ${cp}. Asking the guesser.`
-        : `Checkpoint at stroke ${cp}. Asking the guesser about both canvases.`);
+        ? `Paused at stroke ${cp}. The guesser is looking at stroke ${cp}.`
+        : `The guesser is looking at stroke ${cp}. Asking about both canvases.`);
     await attemptCheckpoint(token);
 }
 
@@ -1096,10 +1198,23 @@ async function attemptCheckpoint(token) {
             }
             answer = { guess: planned.guess, sure: planned.sure, correct: planned.correct === true };
         } else {
-            const dataUrl = dom[`${key}Canvas`].toDataURL("image/png");
-            const parsed = await requestGuess(dataUrl, state.abort.signal);
-            if (token !== state.runToken) return;
-            answer = { guess: parsed.guess, sure: parsed.sure, correct: isCorrect(parsed.guess, round.subject) };
+            const prefetched = play.prefetch?.cp === cp ? play.prefetch.sides[key] : null;
+            if (prefetched) {
+                if (prefetched.status === "pending") await prefetched.promise;
+                if (token !== state.runToken) return;
+                if (prefetched.status === "done") {
+                    const stored = prefetched.answer;
+                    answer = { guess: stored.guess, sure: stored.sure, correct: isCorrect(stored.guess, round.subject) };
+                } else {
+                    if (play.prefetch?.sides) play.prefetch.sides[key] = null;
+                    throw prefetched.error ?? new Error("The guesser could not answer.");
+                }
+            } else {
+                const dataUrl = dom[`${key}Canvas`].toDataURL("image/png");
+                const parsed = await requestGuess(dataUrl, state.abort.signal);
+                if (token !== state.runToken) return;
+                answer = { guess: parsed.guess, sure: parsed.sure, correct: isCorrect(parsed.guess, round.subject) };
+            }
         }
         if (token !== state.runToken) return;
         const record = { stroke: cp, guess: answer.guess, sure: answer.sure, correct: answer.correct };
@@ -1132,6 +1247,7 @@ async function attemptCheckpoint(token) {
         return;
     }
 
+    cancelPrefetch(play);
     play.attempt = null;
     play.checking = false;
     play.error = null;
@@ -1147,12 +1263,14 @@ async function attemptCheckpoint(token) {
     updatePlayButton();
     setArenaStatus(`Continuing after stroke ${cp}.`);
     announce(`Continuing after stroke ${cp}.`);
+    if (!roundDecided(round)) startPrefetch(round, play, dom, token);
     if (!play.raf) play.raf = requestAnimationFrame((ts) => tick(ts, token));
 }
 
 function finishRound(token) {
     const { round, play, human } = state;
     if (!round || !play || token !== state.runToken || play.finished) return;
+    cancelPrefetch(play);
     play.finished = true;
     play.playing = false;
     play.checking = false;
@@ -1579,4 +1697,17 @@ async function saveResultPng(round, human) {
 // Boot
 // ---------------------------------------------------------------------------
 
-renderStart();
+if (hasDom && app) renderStart();
+
+export const __testing = {
+    state,
+    makeRound,
+    startArena,
+    startPrefetch,
+    cancelPrefetch,
+    attemptCheckpoint,
+    cancelCurrent,
+    backToStart,
+    renderResult,
+    requestGuess,
+};
