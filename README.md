@@ -1,3 +1,54 @@
 # Stroke Race
 
 [![Made with pollinations.ai](https://raw.githubusercontent.com/pollinations/pollinations/main/packages/ui/src/brand/badge-made-with.svg)](https://pollinations.ai/?ref=badge)
+
+Two models get the same secret word and draw it on a white canvas as a list of pen strokes. A third model, which never sees the word, looks at each canvas at set checkpoints and tries to name the drawing. The first painter whose picture is guessed right wins; if nobody guesses it, that is a normal result too.
+
+## Rules
+
+- Pick two painters from four models (the first two are the default), a subject from the 60 hand-written ones in `js/subjects.js`, or type your own subject. Typed subjects count only as themselves. Check **Hide the subject** to keep the word secret while you guess along with the models.
+- Each painter is asked for 15 to 40 strokes in JSON: `{"strokes":[{"color":"#rrggbb","width":1..12,"points":[[x,y],...],"why":"6 words or less"}]}`. Points use coordinates from 0 to 100, with 2 to 24 points per stroke. Painters are told to draw big shapes first and never write letters or numbers.
+- `js/engine.js` cleans every stroke: it clips coordinates and width to range, drops strokes with a bad color, bad width, or fewer than two usable points, keeps at most 24 points and 40 strokes, and cuts `why` to six words. If fewer than 10 strokes remain, the painter is asked one more time.
+- Both canvases play in the same beat, one stroke at a time, tracing the points as if by hand. You can pause, change speed (1x, 2x, 4x), start over, or scrub with the stroke slider. The `why` note for the current stroke sits under each canvas.
+- Playback stops at strokes 6, 12, 18, 24, 30 and the last stroke. Each canvas is sent as a PNG to the guesser, which answers `{"guess":"...","sure":0..100}`. A side that has already guessed right is not asked again.
+- A guess is correct when it matches the subject or an allowed word after ignoring case, articles (a, an, the), punctuation, spacing, and regular plurals. A wrong or malformed reply is asked once more; if it is still unusable, the page shows a readable error and a **Try again** button.
+- The winner is the side guessed correct at the earlier checkpoint. If both are correct at the same checkpoint, the higher `sure` wins; if that is also equal, it is a dead heat. If neither is ever correct, the result is **Nobody could tell**.
+- With the subject hidden, you can type guesses while the strokes appear. The end screen compares the stroke where you got it with the stroke where each model got it.
+- The result screen shows both drawings, model names, guessed-at strokes, the full guess record, and a button that saves everything as one PNG card.
+
+## How it uses Pollinations
+
+All requests go through `js/api.js` using the key from `<polli-connect>`; the page never asks for a key. No key is stored by the app.
+
+- Painters: `openai/gpt-6-luna` and `mistralai/mistral-large-4` by default; `tencent/hy4-flash` and `z-ai/glm-5.3-flash` can be picked instead. One `chatJson` request per painter, plus one more only when its reply is malformed or leaves fewer than 10 usable strokes.
+- Guesser: `openai/gpt-6-luna`. Up to one request per canvas at each of the six checkpoints (12 at most for a round), fewer once a side has guessed right. Each request sends the canvas as a PNG data URL. A malformed guess reply is retried once.
+- `js/demo.js` holds one hand-written example round. It uses no network requests and is labelled on screen as hand-written, not live model output.
+
+## Run locally
+
+No build step and no install needed. Serve this folder as static files, for example:
+
+```sh
+npx serve .
+```
+
+Then open the local address it prints. Sign in with the connect button at the top right to play live, or choose **See an example** to watch the hand-written round without signing in.
+
+## Tests
+
+Pure rules live in `js/engine.js` and have no DOM or network code. Run the tests with:
+
+```sh
+node --test
+```
+
+Syntax-check each script with:
+
+```sh
+node --check js/api.js
+node --check js/app.js
+node --check js/engine.js
+node --check js/subjects.js
+node --check js/demo.js
+node --check tests/engine.test.js
+```

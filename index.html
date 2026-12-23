@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Two models draw the same secret word, stroke by stroke. A third model guesses from the picture. First to be guessed right wins.">
 <title>Stroke Race</title>
 <link rel="stylesheet" href="css/style.css">
 <script defer src="https://cdn.jsdelivr.net/npm/@pollinations/ui@0.1.0-alpha.20/dist/connect.js"></script>
 </head>
 <body>
 <header><h1>Stroke Race</h1><polli-connect budget="1" expiry="1" models="openai/gpt-6-luna,mistralai/mistral-large-4,tencent/hy4-flash,z-ai/glm-5.3-flash"></polli-connect></header>
-<main></main>
+<main id="app"><p class="loading">Loading Stroke Race...</p></main>
+<div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 <footer><a href="https://pollinations.ai/?ref=badge"><img src="https://raw.githubusercontent.com/pollinations/pollinations/main/packages/ui/src/brand/badge-made-with.svg" alt="Made with pollinations.ai" height="28"></a></footer>
 <script type="module" src="js/app.js"></script>
 </body>
