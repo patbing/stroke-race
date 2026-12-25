@@ -984,11 +984,11 @@ test("slider jumps skip checkpoints cleanly and discard the stale prefetch", asy
     assert.equal(state.screen, "arena");
 });
 
-test("slider to the last stroke finishes the round and aborts the pending prefetch", async (t) => {
+test("slider to the last stroke aborts the prefetch, then asks about the finished drawings once", async (t) => {
     t.after(() => appTest.cancelCurrent());
     const pending = [];
     fetchHandler = () => new Promise((resolve) => pending.push(resolve));
-    const { state, play, dom } = startRound({ subject: { word: "cat", allowed: [] } });
+    const { round, state, play, dom } = startRound({ subject: { word: "cat", allowed: [] } });
     await flush(8);
     assert.equal(requestLog.length, 2);
 
@@ -997,15 +997,96 @@ test("slider to the last stroke finishes the round and aborts the pending prefet
     await flush(6);
     assert.equal(play.pos, 16);
     assert.ok(requestLog.every((request) => request.signal.aborted === true && request.aborted === true));
+    assert.equal(requestLog.length, 2, "dragging alone sends nothing");
+    assert.equal(dom.playBtn.textContent, "Ask the guesser");
 
+    fetchHandler = (request) => (strokeColorOf(canvasFor(request)) === "#111111"
+        ? { guess: "cat", sure: 70 }
+        : { guess: "dog", sure: 40 });
+    dom.playBtn.dispatch("click");
+    await flush(10);
+    assert.equal(requestLog.length, 4, "one request per finished drawing");
+    assert.equal(requestsAt(16).length, 2);
+    assert.equal(state.screen, "result");
+    assert.equal(state.play, null);
+    assert.deepEqual(round.left.guesses, [{ stroke: 16, guess: "cat", sure: 70, correct: true }]);
+    assert.deepEqual(round.right.guesses, [{ stroke: 16, guess: "dog", sure: 40, correct: false }]);
+    for (const resolve of pending) resolve({ guess: "cat", sure: 99 });
+    await flush(8);
+    assert.equal(requestLog.length, 4);
+});
+
+test("slider to the last stroke of a decided round shows the result without a request", async (t) => {
+    t.after(() => appTest.cancelCurrent());
+    fetchHandler = (request) => ({ guess: strokeColorOf(canvasFor(request)) === "#111111" ? "cat" : "dog", sure: 60 });
+    const { round, state, play, dom } = startRound({ subject: { word: "cat", allowed: [] } });
+    assert.equal(await runToCheckpoint(3), true);
+    await flush(10);
+    assert.equal(round.left.correct.stroke, 3);
+    const sent = requestLog.length;
+    dom.slider.value = "16";
+    dom.slider.dispatch("input");
+    assert.equal(play.pos, 16);
+    assert.equal(dom.playBtn.textContent, "See result");
     dom.playBtn.dispatch("click");
     await flush(10);
     assert.equal(state.screen, "result");
-    assert.equal(state.play, null);
-    assert.equal(requestLog.length, 2);
-    for (const resolve of pending) resolve({ guess: "cat", sure: 99 });
-    await flush(8);
-    assert.equal(requestLog.length, 2);
+    assert.equal(requestLog.length, sent);
+});
+
+test("the example keeps its written guesses when the slider jumps past them", async (t) => {
+    t.after(() => appTest.cancelCurrent());
+    fetchHandler = () => { throw new Error("demo should not use the network"); };
+    const { round, state, dom } = startRound({
+        demo: true,
+        subject: DEMO_ROUND.subject,
+        leftStrokes: cleanStrokes(DEMO_ROUND.left.strokes),
+        rightStrokes: cleanStrokes(DEMO_ROUND.right.strokes),
+        plannedLeft: DEMO_ROUND.left.plannedGuesses,
+        plannedRight: DEMO_ROUND.right.plannedGuesses,
+    });
+    dom.slider.value = String(round.maxStrokes);
+    dom.slider.dispatch("input");
+    dom.playBtn.dispatch("click");
+    await flush(10);
+    assert.equal(state.screen, "result");
+    assert.equal(requestLog.length, 0);
+    assert.equal(round.left.correct.stroke, 10);
+    assert.equal(round.right.correct.stroke, 15);
+    assert.equal(round.left.guesses.length, 3);
+    assert.equal(round.right.guesses.length, 4);
+});
+
+test("when one painter fails, a retry keeps the finished drawing and asks only the other", async (t) => {
+    t.after(() => appTest.cancelCurrent());
+    appTest.cancelCurrent();
+    resetHarness();
+    const { state } = appTest;
+    const find = (node, id) => (node.getAttribute("id") === id ? node : node.children.reduce((hit, child) => hit ?? find(child, id), null));
+    const painting = { strokes: makeTestStrokes(16) };
+    let rightWorks = false;
+    fetchHandler = (request) => {
+        if (request.body.model === "paint/left") return painting;
+        if (request.body.model !== "paint/right") return new Promise(() => {});
+        return rightWorks ? painting : { ok: false, status: 429, json: async () => ({}) };
+    };
+    appTest.beginLiveRound({ subject: { word: "cat", allowed: [] }, hideSubject: false, leftModel: "paint/left", rightModel: "paint/right" });
+    await flush(10);
+    assert.equal(state.screen, "error");
+    assert.deepEqual(requestLog.map((request) => request.body.model), ["paint/left", "paint/right"]);
+    assert.match(mainNode.textContent, /left painter's drawing is kept/);
+
+    find(mainNode, "error-retry-main").dispatch("click");
+    await flush(10);
+    assert.equal(state.screen, "error", "a second failure still keeps the drawing");
+    rightWorks = true;
+    find(mainNode, "error-retry-main").dispatch("click");
+    await flush(10);
+    assert.equal(state.screen, "arena");
+    assert.equal(state.round.left.strokes.length, 16);
+    assert.equal(state.round.right.strokes.length, 16);
+    const painters = requestLog.map((request) => request.body.model).filter((model) => model.startsWith("paint/"));
+    assert.deepEqual(painters, ["paint/left", "paint/right", "paint/right", "paint/right"]);
 });
 
 test("demo round plays through the new checkpoints with no network requests", async (t) => {

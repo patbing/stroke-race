@@ -405,23 +405,26 @@ async function requestGuess(dataUrl, signal) {
     throw new ModelReplyError(`The guesser did not send a usable guess after two tries (${reason}).`);
 }
 
-async function beginLiveRound(opts) {
+/** `kept` holds the strokes of a painter that already finished, so a retry pays only for the other one. */
+async function beginLiveRound(opts, kept = {}) {
     cancelCurrent();
     state.screen = "arena";
     const token = state.runToken;
     const controller = new AbortController();
     state.abort = controller;
     state.busy = true;
-    announce("Asking both painters for strokes. This can take a moment.");
-    const wait = renderWaiting(opts);
+    announce(kept.left || kept.right
+        ? `Asking the ${kept.left ? "right" : "left"} painter again. The other drawing is kept.`
+        : "Asking both painters for strokes. This can take a moment.");
+    const wait = renderWaiting(opts, kept);
 
     const ask = (key, model) => requestPainting(model, opts.subject, controller.signal).then((strokes) => {
         if (token === state.runToken) wait.sideReady(key, strokes.length);
         return strokes;
     });
     const [leftResult, rightResult] = await Promise.allSettled([
-        ask("left", opts.leftModel),
-        ask("right", opts.rightModel),
+        kept.left ?? ask("left", opts.leftModel),
+        kept.right ?? ask("right", opts.rightModel),
     ]);
     if (token !== state.runToken) return;
     state.busy = false;
@@ -434,7 +437,11 @@ async function beginLiveRound(opts) {
         failures.push(`Right painter (${opts.rightModel}): ${cap(errorText(rightResult.reason, "The request failed."))}`);
     }
     if (failures.length) {
-        renderError(failures, () => beginLiveRound(opts));
+        const done = { left: leftResult.value, right: rightResult.value };
+        if (done.left || done.right) {
+            failures.push(`The ${done.left ? "left" : "right"} painter's drawing is kept. Try again asks only the ${done.left ? "right" : "left"} painter.`);
+        }
+        renderError(failures, () => beginLiveRound(opts, done));
         return;
     }
 
@@ -448,11 +455,12 @@ async function beginLiveRound(opts) {
     startArena(round, token);
 }
 
-function renderWaiting(opts) {
+function renderWaiting(opts, kept = {}) {
     state.screen = "arena";
     const subjectText = opts.hideSubject ? "Hidden until the end" : opts.subject.word;
-    const leftLine = h("p", { class: "wait-line" }, `Left painter (${opts.leftModel}): asking for strokes...`);
-    const rightLine = h("p", { class: "wait-line" }, `Right painter (${opts.rightModel}): asking for strokes...`);
+    const waitText = (key, model) => `${sideTitle(key)} (${model}): ${kept[key] ? `${kept[key].length} strokes ready.` : "asking for strokes..."}`;
+    const leftLine = h("p", { class: "wait-line" }, waitText("left", opts.leftModel));
+    const rightLine = h("p", { class: "wait-line" }, waitText("right", opts.rightModel));
     const leftCanvas = makeCanvas("Left canvas while waiting");
     const rightCanvas = makeCanvas("Right canvas while waiting");
     renderCanvas(leftCanvas, [], 0);
@@ -468,7 +476,7 @@ function renderWaiting(opts) {
             h("figure", { class: "board" }, rightCanvas, h("figcaption", { class: "why" }, "Waiting for the right painter.")),
         ),
         h("div", { class: "wait-lines" }, leftLine, rightLine),
-        h("p", { class: "status" }, "Both requests run at the same time."),
+        h("p", { class: "status" }, kept.left || kept.right ? "The finished drawing is kept, so only one painter is asked." : "Both requests run at the same time."),
         h("div", { class: "start-actions" }, h("button", { type: "button", class: "btn ghost", onClick: backToStart }, "Back to setup")),
     );
     app.replaceChildren(section);
@@ -637,6 +645,21 @@ function nextCheckpoint(play, round) {
 }
 
 /** True once at least one side has guessed right, so the winner can no longer change. */
+/** The example's guesses are already written, so a slider jump shows the ones it passed. */
+function revealPlannedGuesses(round, pos) {
+    for (const key of ["left", "right"]) {
+        const side = round[key];
+        for (const { stroke, guess, sure, correct } of side.plannedGuesses) {
+            if (side.correct || stroke > pos + 1e-6) break;
+            if (side.guesses.some((made) => made.stroke === stroke)) continue;
+            const record = { stroke, guess, sure, correct: correct === true };
+            side.guesses.push(record);
+            if (record.correct) side.correct = record;
+        }
+    }
+    updateStatusPanels();
+}
+
 function roundDecided(round) {
     return Boolean(round.left.correct || round.right.correct);
 }
@@ -1005,7 +1028,7 @@ function updatePlayButton() {
     }
     dom.playBtn.disabled = false;
     if (play.pos >= round.maxStrokes - 1e-6 && !play.playing) {
-        dom.playBtn.textContent = "See result";
+        dom.playBtn.textContent = roundDecided(round) || round.demo ? "See result" : "Ask the guesser";
         return;
     }
     dom.playBtn.textContent = play.playing ? "Pause" : "Play";
@@ -1140,8 +1163,11 @@ function pausePlayback() {
 function resumePlayback(token, { silent = false } = {}) {
     const { round, play } = state;
     if (!round || !play || token !== state.runToken || play.checking || play.finished) return;
+    if (round.demo) revealPlannedGuesses(round, play.pos);
     if (play.pos >= round.maxStrokes) {
-        finishRound(token);
+        // The slider can jump here past every checkpoint. Let the guesser see the finished drawings first.
+        if (roundDecided(round) || round.demo) finishRound(token);
+        else runCheckpoint(round.maxStrokes, token);
         return;
     }
     for (const cp of round.checkpoints) {
@@ -1702,6 +1728,7 @@ if (hasDom && app) renderStart();
 export const __testing = {
     state,
     makeRound,
+    beginLiveRound,
     startArena,
     startPrefetch,
     cancelPrefetch,
